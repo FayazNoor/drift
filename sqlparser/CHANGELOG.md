@@ -10,6 +10,10 @@
   `SIMPLE`.
 - Parse `CREATE TRIGGER` statements without `BEFORE`, `AFTER` or `INSTEAD OF`,
   which SQLite runs as `BEFORE` triggers.
+- Fix expressions combining different types, like a `UNION` of an integer and
+  a nullable text column or `COALESCE(text, real)`, being typed as non-nullable
+  text. This can make the Dart types drift_dev generates for such columns
+  nullable.
 
 ## 0.46.0
 
