@@ -241,6 +241,39 @@ void main() {
     expect(escapedType, const ResolvedType(type: BasicType.text));
   });
 
+  test('string matching expressions are booleans', () {
+    engine.registerTableFromSql(
+      'CREATE TABLE matching (a TEXT, b TEXT NOT NULL);',
+    );
+
+    expect(
+      resolveResultColumn("SELECT 'abc' LIKE 'a%'"),
+      const ResolvedType.bool(),
+    );
+    expect(
+      resolveResultColumn("SELECT 'abc' NOT GLOB 'a*'"),
+      const ResolvedType.bool(),
+    );
+    expect(
+      resolveResultColumn("SELECT b LIKE 'a^%' ESCAPE '^' FROM matching"),
+      const ResolvedType.bool(),
+    );
+
+    // Like other comparisons, they return null if an operand is null.
+    expect(
+      resolveResultColumn("SELECT a LIKE 'a%' FROM matching"),
+      const ResolvedType.bool(nullable: true),
+    );
+    expect(
+      resolveResultColumn('SELECT b NOT LIKE a FROM matching'),
+      const ResolvedType.bool(nullable: true),
+    );
+    expect(
+      resolveResultColumn("SELECT b LIKE 'a%' ESCAPE a FROM matching"),
+      const ResolvedType.bool(nullable: true),
+    );
+  });
+
   group('function', () {
     test('timediff', () {
       final resultType = resolveResultColumn('SELECT timediff(?, ?)');

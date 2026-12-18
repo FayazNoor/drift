@@ -10,6 +10,9 @@
   `SIMPLE`.
 - Parse `CREATE TRIGGER` statements without `BEFORE`, `AFTER` or `INSTEAD OF`,
   which SQLite runs as `BEFORE` triggers.
+- Fix `LIKE`, `GLOB`, `MATCH` and `REGEXP` expressions being typed as
+  non-nullable text. They are booleans now, and nullable if an operand is. This
+  can change the Dart types drift_dev generates for such columns.
 
 ## 0.46.0
 

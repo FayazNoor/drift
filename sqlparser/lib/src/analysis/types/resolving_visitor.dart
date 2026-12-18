@@ -542,7 +542,8 @@ class TypeResolver extends RecursiveVisitor<TypeExpectation, void> {
     StringComparisonExpression e,
     TypeExpectation arg,
   ) {
-    session._checkAndResolve(e, const ResolvedType(type: BasicType.text), arg);
+    // These operators return 0 or 1, or null if an operand is.
+    session._checkAndResolve(e, const ResolvedType.bool(nullable: null), arg);
     session._addRelation(
       NullableIfSomeOtherIs(e, [
         e.left,
