@@ -30,9 +30,21 @@ class ReferenceResolver
 
   @override
   void visitOrderBy(OrderBy e, ReferenceResolvingContext arg) {
+    // The `ORDER BY` clause of a compound select is parsed as part of its last
+    // select statement, but it sorts (and can refer to) the columns of the
+    // entire compound statement.
+    final compound = switch (e.parent?.parent) {
+      CompoundSelectPart(parent: final CompoundSelectStatement compound) =>
+        compound,
+      _ => null,
+    };
+
     return super.visitOrderBy(
       e,
-      ReferenceResolvingContext(canReferToColumnAlias: true),
+      ReferenceResolvingContext(
+        canReferToColumnAlias: true,
+        compoundSelect: compound,
+      ),
     );
   }
 
@@ -61,6 +73,9 @@ class ReferenceResolver
       } else {
         _resolveReferenceInTable(e, resultSet, source: entityResolver);
       }
+    } else if (arg.compoundSelect?.findColumn(e.columnName)
+        case final column?) {
+      e.resolved = column;
     } else if (aliasesForRowId.contains(e.columnName.toLowerCase())) {
       // special case for aliases to a rowid
       final column = _resolveRowIdAlias(e);
@@ -198,5 +213,13 @@ class ReferenceResolvingContext {
   /// This is only the case for `ORDER BY`, `GROUP BY` and `HAVING` clauses.
   final bool canReferToColumnAlias;
 
-  const ReferenceResolvingContext({this.canReferToColumnAlias = false});
+  /// When resolving the `ORDER BY` clause of a compound select statement, that
+  /// statement. Unqualified references can refer to its result columns, which
+  /// are named by the first select statement.
+  final CompoundSelectStatement? compoundSelect;
+
+  const ReferenceResolvingContext({
+    this.canReferToColumnAlias = false,
+    this.compoundSelect,
+  });
 }

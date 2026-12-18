@@ -163,6 +163,77 @@ void main() {
     );
   });
 
+  group('order by clauses of compound selects', () {
+    final engine = SqlEngine()
+      ..registerTableFromSql(
+        'CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY, a TEXT, b TEXT);',
+      )
+      ..registerTableFromSql(
+        'CREATE TABLE u (id INTEGER NOT NULL PRIMARY KEY, name TEXT);',
+      );
+
+    void expectSortsByResultColumn(String sql) {
+      final context = engine.analyze(sql);
+      expect(context.errors, isEmpty);
+
+      final compound = context.root as CompoundSelectStatement;
+      final orderBy =
+          (compound.additional.last.select as SelectStatement).orderBy;
+      final term = (orderBy as OrderBy).terms.single as OrderingTerm;
+      final reference = term.selfAndDescendants.whereType<Reference>().single;
+
+      // Not every select names the column like the first one does, so check
+      // that the result column of the compound select was found.
+      expect(reference.resolved, same(compound.resolvedColumns!.single));
+    }
+
+    test('can refer to a column of the first select', () {
+      expectSortsByResultColumn(
+        'SELECT a FROM t UNION ALL SELECT name FROM u ORDER BY a',
+      );
+      expectSortsByResultColumn(
+        'SELECT a FROM t UNION ALL SELECT name FROM u '
+        'ORDER BY A COLLATE NOCASE DESC',
+      );
+    });
+
+    test('can refer to an alias of the first select', () {
+      expectSortsByResultColumn(
+        'SELECT a AS title FROM t UNION ALL SELECT name FROM u ORDER BY title',
+      );
+    });
+
+    test('can refer to a column of the last select', () {
+      final context = engine.analyze(
+        'SELECT a FROM t UNION ALL SELECT name FROM u ORDER BY name',
+      );
+      expect(context.errors, isEmpty);
+    });
+
+    test('with more than two selects', () {
+      expectSortsByResultColumn(
+        'SELECT a FROM t UNION SELECT b FROM t UNION SELECT name FROM u '
+        'ORDER BY a',
+      );
+    });
+
+    test('cannot refer to other columns of the first select', () {
+      engine
+          .analyze('SELECT a FROM t UNION ALL SELECT name FROM u ORDER BY b')
+          .expectError('b', type: AnalysisErrorType.referencedUnknownColumn);
+    });
+
+    test('does not change order by clauses in subqueries', () {
+      // The ORDER BY belongs to the subquery, which can't see a.
+      engine
+          .analyze(
+            'SELECT a FROM t UNION ALL '
+            'SELECT * FROM (SELECT name FROM u ORDER BY a)',
+          )
+          .expectError('a', type: AnalysisErrorType.referencedUnknownColumn);
+    });
+  });
+
   test('allows references to result column in group by', () {
     // https://github.com/simolus3/drift/issues/2378
     final engine = SqlEngine()

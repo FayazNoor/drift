@@ -10,6 +10,9 @@
   `SIMPLE`.
 - Parse `CREATE TRIGGER` statements without `BEFORE`, `AFTER` or `INSTEAD OF`,
   which SQLite runs as `BEFORE` triggers.
+- Fix an unknown column error for the `ORDER BY` clause of a compound select
+  referring to a result column named by the first `SELECT`, like
+  `SELECT a FROM t UNION ALL SELECT b FROM u ORDER BY a`.
 
 ## 0.46.0
 
